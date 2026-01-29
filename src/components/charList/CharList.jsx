@@ -1,7 +1,9 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, createRef, useEffect } from 'react';
+import { CSSTransition, TransitionGroup } from 'react-transition-group';
+
 import Spinner from '../spinner/Spinner';
 import ErrorMessage from '../errorMessage/ErrorMessage';
-import MarvelService from '../../services/MarvelService';
+import useMarvelService from '../../services/MarvelService';
 
 
 import './charList.scss';
@@ -9,27 +11,21 @@ import notFound from '../../resources/img/image-not-found.png'
 
 const CharList = (props) => {
     const [charList, setCharList] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(false);
     const [newItemLoading, setNewItemLoading] = useState(false);
     const [offset, setOffset] = useState(0);
     const [charEnded, setCharEnded] = useState(false);
 
-    const marvelService = useMemo(() => new MarvelService(), []);
+    const { loading, error, getAllCharacters } = useMarvelService();
 
     useEffect(() => {
-        onRequest();
+        onRequest(offset, true);
     }, [])
 
-    const onRequest = (offset) => {
-        onCharListLoading();
-        marvelService.getAllCharacters(offset)
+    const onRequest = (offset, initial) => {
+        initial ? setNewItemLoading(false) : setNewItemLoading(true);
+        getAllCharacters(offset)
             .then(onCharListLoaded)
-            .catch(onError)
-    }
 
-    const onCharListLoading = () => {
-        setNewItemLoading(true);
     }
 
     const onCharListLoaded = (newCharList) => {
@@ -39,30 +35,25 @@ const CharList = (props) => {
         }
 
         setCharList(charList => [...charList, ...newCharList]);
-        setLoading(loading => false);
         setNewItemLoading(newItemLoading => false);
         setOffset(offset => offset + 9);
         setCharEnded(charEnded => ended);
     }
 
-    const onError = () => {
-        setError(true);
-        setLoading(loading => false);
-    }
-
-    const itemRefs = useRef([]);
 
 
+    const focusOnItem = (ref) => {
+        ref.current.classList.add("char__item_selected");
+        ref.current.focus();
+    };
 
-    const focusOnItem = (id) => {
-        itemRefs.current.forEach(item => item.classList.remove('char__item_selected'));
-        itemRefs.current[id].classList.add('char__item_selected');
-        itemRefs.current[id].focus();
-    }
+    const blurOnItem = (ref) => {
+        ref.current.classList.remove("char__item_selected");
+    };
 
 
     const errorMessage = error ? <ErrorMessage /> : null;
-    const spinner = loading ? <Spinner /> : null;
+    const spinner = loading && !newItemLoading ? <Spinner /> : null;
 
     const content = charList.map(({ thumbnail, name, id }, i) => {
 
@@ -71,25 +62,35 @@ const CharList = (props) => {
             imgStyle = { 'objectFit': 'unset' };
         }
 
+        const itemRef = createRef(null);
+
         return (
-            <li
-                className="char__item"
-                tabIndex={0}
-                ref={el => itemRefs.current[i] = el}
+            <CSSTransition
                 key={id}
-                onClick={() => {
-                    props.onCharSelected(id);
-                    focusOnItem(i);
-                }}
-                onKeyPress={(e) => {
-                    if (e.key === ' ' || e.key === "Enter") {
+                in={true}
+                timeout={500}
+                classNames="char__item"
+                nodeRef={itemRef}>
+                <li
+                    className="char__item"
+                    tabIndex={0}
+                    ref={itemRef}
+                    key={id}
+                    onBlur={() => blurOnItem(itemRef)}
+                    onClick={() => {
                         props.onCharSelected(id);
-                        focusOnItem(i);
-                    }
-                }}>
-                <img src={thumbnail} alt={name} style={imgStyle} onError={(e) => e.currentTarget.src = notFound} />
-                <div className="char__name">{name}</div>
-            </li>
+                        focusOnItem(itemRef);
+                    }}
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                            props.onCharSelected(id);
+                            focusOnItem(itemRef);
+                        }
+                    }}>
+                    <img src={thumbnail} alt={name} style={imgStyle} onError={(e) => e.currentTarget.src = notFound} />
+                    <div className="char__name">{name}</div>
+                </li>
+            </CSSTransition>
         )
     })
 
@@ -98,7 +99,7 @@ const CharList = (props) => {
             {spinner}
             {errorMessage}
             <ul className="char__grid">
-                {content}
+                <TransitionGroup component={null}>{content}</TransitionGroup>
             </ul>
             <button
                 className="button button__main button__long"

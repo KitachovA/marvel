@@ -1,30 +1,30 @@
-import { useState } from "react";
-import AppHeader from "../appHeader/AppHeader";
-import RandomChar from "../randomChar/RandomChar";
-import CharList from "../charList/CharList";
-import CharInfo from "../charInfo/CharInfo";
+import { Routes, Route, BrowserRouter } from 'react-router-dom'
+import { ComicsPage, MainPage, Page404, SinglePage } from '../pages';
 
-import decoration from '../../resources/img/vision.png';
+
+import AppHeader from "../appHeader/AppHeader";
+import SingleComicLayout from '../pages/singleComicLayout/SingleComicLayout';
+import SingleCharacterLayout from '../pages/singleCharacterLayout/SingleCharacterLayout'
+
+
 
 const App = () => {
-    const [selectedChar, setSelectedChar] = useState(null);
-
-    const onCharSelected = (id) => {
-        setSelectedChar(id);
-    }
 
     return (
-        <div className="app">
-            <AppHeader />
-            <main>
-                <RandomChar />
-                <div className="char__content">
-                    <CharList onCharSelected={onCharSelected} charId={selectedChar} />
-                    <CharInfo charId={selectedChar} />
-                </div>
-                <img className="bg-decoration" src={decoration} alt="vision" />
-            </main>
-        </div>
+        <BrowserRouter>
+            <div className="app">
+                <AppHeader />
+                <main>
+                    <Routes>
+                        <Route path="/" element={<MainPage />} />
+                        <Route path="/comics" element={<ComicsPage />} />
+                        <Route path="/comics/:id" element={<SinglePage Component={SingleComicLayout} dataType='comic' />} />
+                        <Route path="/characters/:id" element={<SinglePage Component={SingleCharacterLayout} dataType='character' />} />
+                        <Route path='*' element={<Page404 />} />
+                    </Routes>
+                </main>
+            </div>
+        </BrowserRouter>
     )
 
 }
